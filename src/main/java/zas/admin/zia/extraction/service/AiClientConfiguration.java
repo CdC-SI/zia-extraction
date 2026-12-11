@@ -21,7 +21,7 @@ class AiClientConfiguration {
             @Value("${zia.internal.vision.base-url}") String baseUrl,
             @Value("${zia.internal.vision.model}") String model,
             @Value("${zia.internal.api-key}") String apiKey,
-            @Value("${zia.internal.vision.max-tokens:8192}") int maxTokens,
+            @Value("${zia.internal.vision.max-tokens:32768}") int maxTokens,
             @Value("${zia.internal.prompt-size-logging.enabled:false}") boolean promptSizeLogging,
             @Value("${zia.vision.max-concurrent-calls:8}") int maxConcurrentCalls,
             ObservationRegistry observationRegistry) {
