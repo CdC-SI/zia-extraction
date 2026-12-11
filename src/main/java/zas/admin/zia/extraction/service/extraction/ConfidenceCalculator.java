@@ -32,7 +32,7 @@ class ConfidenceCalculator {
      * (always followed by a digit, so that separate columns such as {@code 12, 34} are separate numbers).
      */
     private static final Pattern NUMBER_TOKEN =
-            Pattern.compile("(?<![\\d.,'\\u2019\\u00A0\\u202F])([-\\u2212]?)(\\d+(?:[.,'\\u2019\\u00A0\\u202F]\\d+)*)");
+            Pattern.compile("(?<![\\d.,'\\u2019\\u00A0\\u202F])([-\\u2212]?)\\h*(\\d+(?:[.,'\\u2019\\u00A0\\u202F]\\d+)*)");
     private static final Pattern DIGIT_GROUPING = Pattern.compile("['\\u2019\\u00A0\\u202F]");
     private static final Pattern DATE_TOKEN =
             Pattern.compile("\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}\\s*[./-]\\s*\\d{1,2}\\s*[./-]\\s*\\d{4}");

@@ -366,7 +366,7 @@ class VisionFieldExtractor {
         if (value == null) {
             log.debug("Value of '{}' rejected on page {}: unexpected format for {}", label, page, field.type());
             warnings.add("Value of '%s' ignored: not a valid %s".formatted(label, field.type().name().toLowerCase(Locale.ROOT)));
-            return null;
+            return missingRequiredValue(field, label, page, warnings);
         }
         double confidence = confidenceCalculator.compute(field, value, evidence, modelConfidence);
         return new ExtractedField(value, confidence, page, evidence);

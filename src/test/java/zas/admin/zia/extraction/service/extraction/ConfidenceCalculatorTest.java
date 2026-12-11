@@ -30,6 +30,7 @@ class ConfidenceCalculatorTest {
             "AMOUNT     | 1234.50       | Total CHF 1.234,50         | 0.8  | 0.8",
             "AMOUNT     | 1234.5        | Total CHF 1’234.50         | 0.8  | 0.8",
             "AMOUNT     | -15.00        | Total CHF -15.00           | 0.8  | 0.8",
+            "AMOUNT     | -15.00        | Total CHF - 15.00          | 0.8  | 0.8",
             "NUMBER     | 1234          | Anzahl 1.234               | 0.8  | 0.8",
             "NUMBER     | 1.234         | Anzahl 1.234               | 0.8  | 0.8",
             // complete numbers are compared: magnitude, sign and separate numbers

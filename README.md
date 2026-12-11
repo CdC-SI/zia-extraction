@@ -87,6 +87,12 @@ Le job est créé à l'état `PENDING` et confié à l'exécuteur asynchrone. La
 cours, extraction et OCR confondues) dépassent `zia.extraction.async.max-queued-size` (512 MB par défaut), la
 réponse est un `429` avec `Retry-After`.
 
+> `spring.servlet.multipart.max-request-size` (`ZIA_EXTRACTION_MAX_REQUEST_SIZE`, 55 MB par défaut) doit rester
+> supérieur à `ZIA_EXTRACTION_MAX_FILE_SIZE` (marge pour les boundaries/en-têtes multipart et la partie JSON de
+> contexte), sous peine de rejeter en `413` un fichier valide à la limite annoncée avant même le contrôle
+> applicatif. Si `ZIA_EXTRACTION_MAX_FILE_SIZE` est surchargé, penser à ajuster `ZIA_EXTRACTION_MAX_REQUEST_SIZE`
+> en conséquence.
+
 ### 2.2 Profils d'extraction
 
 Un profil est un fichier YAML. Les profils sont chargés au démarrage depuis `classpath:extraction-profiles/*.yaml` et

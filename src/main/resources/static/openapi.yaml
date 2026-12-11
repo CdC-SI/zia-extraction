@@ -9,7 +9,7 @@ info:
   version: 0.0.1
 
 servers:
-  - url: /api/v1
+  - url: api/v1
     description: Extraction & OCR API base path
 
 paths:
