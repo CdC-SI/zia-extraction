@@ -71,34 +71,44 @@ public class OcrJobService {
      * @throws OcrCapacityExceededException no capacity left to process the job (executor or document memory budget)
      */
     public OcrJobResponse submit(MultipartFile file, List<Integer> pages) throws IOException {
-        byte[] document = readDocument(file);
-        DocumentParser parser = parserResolver.resolve(document);
-        int pageCount = pageCount(parser, document);
-        List<String> warnings = new ArrayList<>();
-        List<Integer> selected = selectPages(pages, pageCount, warnings);
-
-        OcrJob job = OcrJob.pending(UUID.randomUUID().toString(), Instant.now(), pageCount, selected, warnings);
-        DocumentMemoryBudget.Reservation reservation = memoryBudget.tryReserve(document.length).orElseThrow(() -> {
+        validateFile(file);
+        // reserved before the file is read into memory, so the budget bounds transient heap use too, not only
+        // the documents of queued/running jobs
+        DocumentMemoryBudget.Reservation reservation = memoryBudget.tryReserve(file.getSize()).orElseThrow(() -> {
             log.warn("Document memory budget full ({} of {} bytes reserved), rejected OCR of {} bytes",
-                    memoryBudget.reservedBytes(), memoryBudget.maxBytes(), document.length);
+                    memoryBudget.reservedBytes(), memoryBudget.maxBytes(), file.getSize());
             return new OcrCapacityExceededException("Too many documents waiting, retry later.", null);
         });
-        jobStore.add(job);
+        boolean[] transferred = {false};
         try {
-            executor.execute(() -> {
-                try {
-                    process(job.jobId(), document, parser, selected);
-                } finally {
-                    reservation.release();
-                }
-            });
-        } catch (RejectedExecutionException ex) {
-            reservation.release();
-            jobStore.delete(job.jobId());
-            throw new OcrCapacityExceededException("Too many OCR jobs in progress, retry later.", ex);
+            byte[] document = file.getBytes();
+            DocumentParser parser = parserResolver.resolve(document);
+            int pageCount = pageCount(parser, document);
+            List<String> warnings = new ArrayList<>();
+            List<Integer> selected = selectPages(pages, pageCount, warnings);
+
+            OcrJob job = OcrJob.pending(UUID.randomUUID().toString(), Instant.now(), pageCount, selected, warnings);
+            jobStore.add(job);
+            try {
+                executor.execute(() -> {
+                    try {
+                        process(job.jobId(), document, parser, selected);
+                    } finally {
+                        reservation.release();
+                    }
+                });
+                transferred[0] = true;
+            } catch (RejectedExecutionException ex) {
+                jobStore.delete(job.jobId());
+                throw new OcrCapacityExceededException("Too many OCR jobs in progress, retry later.", ex);
+            }
+            log.info("OCR job {} submitted: {} of {} pages", job.jobId(), selected.size(), pageCount);
+            return OcrJobResponse.of(job);
+        } finally {
+            if (!transferred[0]) {
+                reservation.release();
+            }
         }
-        log.info("OCR job {} submitted: {} of {} pages", job.jobId(), selected.size(), pageCount);
-        return OcrJobResponse.of(job);
     }
 
     public Optional<OcrJobResponse> find(String jobId) {
@@ -220,7 +230,7 @@ public class OcrJobService {
         return pageCount;
     }
 
-    private byte[] readDocument(MultipartFile file) throws IOException {
+    private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidDocumentException("Part 'file' is missing or empty.");
         }
@@ -228,7 +238,6 @@ public class OcrJobService {
             throw new DocumentTooLargeException("File size (%d bytes) exceeds maximum allowed (%d bytes)."
                     .formatted(file.getSize(), maxFileSizeBytes));
         }
-        return file.getBytes();
     }
 
     public static final class DocumentTooLargeException extends RuntimeException {

@@ -7,6 +7,7 @@ import zas.admin.zia.extraction.service.InvalidDocumentException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -17,6 +18,9 @@ import java.util.Set;
  *     <li>without a profile, every key is extracted as a {@link FieldType#STRING} value; {@code missingFields}
  *     must then contain at least one key, since there is no profile to default to.</li>
  * </ul>
+ * {@code knownFields} is bounded the same way (count and per-entry length) so that a job's in-memory context
+ * cannot grow unboundedly while it waits in the queue, since only the document bytes are counted in the
+ * {@link zas.admin.zia.extraction.service.job.DocumentMemoryBudget}.
  */
 @Component
 class ExtractionRequestResolver {
@@ -47,6 +51,7 @@ class ExtractionRequestResolver {
         if (context.instructions() != null && context.instructions().length() > maxInstructionsLength) {
             throw new InvalidDocumentException("'instructions' exceeds %d characters.".formatted(maxInstructionsLength));
         }
+        validateKnownFields(context.knownFields());
         validatePageHints(context.pageHints());
         if (context.profile() == null) {
             if (keys.isEmpty()) {
@@ -55,6 +60,18 @@ class ExtractionRequestResolver {
             return resolveAdHoc(context);
         }
         return resolveWithProfile(context);
+    }
+
+    private void validateKnownFields(Map<String, String> knownFields) {
+        if (knownFields.size() > maxFields) {
+            throw new InvalidDocumentException("'knownFields' exceeds %d keys.".formatted(maxFields));
+        }
+        for (Map.Entry<String, String> entry : knownFields.entrySet()) {
+            if (entry.getValue().length() > maxInstructionsLength) {
+                throw new InvalidDocumentException(
+                        "'knownFields' entry '%s' exceeds %d characters.".formatted(entry.getKey(), maxInstructionsLength));
+            }
+        }
     }
 
     private static void validatePageHints(List<PageClassification> hints) {

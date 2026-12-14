@@ -25,6 +25,9 @@ class ConfidenceCalculatorTest {
             "STRING     | Meier         | Name: Müller               | 0.9  | 0.5",
             "IDENTIFIER | 7601000152916 | GLN: 7601 0001 5291 6      | 0.9  | 0.9",
             "IDENTIFIER | 7601000152916 | GLN: 7601 0001 5291 7      | 0.9  | 0.5",
+            // complete tokens are compared: extra leading/trailing digits must not match
+            "IDENTIFIER | 7601000152916 | GLN: 76010001529160        | 0.9  | 0.5",
+            "IDENTIFIER | 7601000152916 | GLN: 876010001529161       | 0.9  | 0.5",
             "AMOUNT     | 1234.50       | Total CHF 1'234.50         | 0.8  | 0.8",
             "AMOUNT     | 1234.50       | Total CHF 1'243.50         | 0.8  | 0.5",
             "AMOUNT     | 1234.50       | Total CHF 1.234,50         | 0.8  | 0.8",

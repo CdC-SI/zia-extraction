@@ -23,6 +23,12 @@ final class FieldValueNormalizer {
     private static final Pattern CURRENCY = Pattern.compile("(?i)(s?fr\\.?|chf|eur|\\u20AC)");
     private static final Pattern NUMBER_NOISE = Pattern.compile("[\\s\\u00A0\\u202F'\\u2019`%]");
     private static final Pattern DASH_DECIMALS = Pattern.compile("[.,]-+$");
+    /**
+     * Integer grouped by thousands with a repeated separator ({@code .} or {@code ,}), e.g. {@code 1,234,567} or
+     * {@code 1.234.567}: a single separator followed by 3 digits is ambiguous (decimal or thousands) and is left to
+     * the decimal handling below, but a separator repeated at least twice can only be a thousands grouping.
+     */
+    private static final Pattern GROUPED_INTEGER = Pattern.compile("-?\\d{1,3}([.,])\\d{3}(?:\\1\\d{3})+");
     private static final Pattern NUMBER = Pattern.compile("-?\\d+(\\.\\d+)?");
     private static final Pattern IDENTIFIER_SEPARATORS = Pattern.compile("[\\s\\u00A0\\u202F.\\-]");
 
@@ -59,12 +65,16 @@ final class FieldValueNormalizer {
         String number = CURRENCY.matcher(value).replaceAll("");
         number = NUMBER_NOISE.matcher(number).replaceAll("");
         number = DASH_DECIMALS.matcher(number).replaceAll("");
-        int comma = number.lastIndexOf(',');
-        int dot = number.lastIndexOf('.');
-        if (comma >= 0 && dot >= 0) {
-            number = comma < dot ? number.replace(",", "") : number.replace(".", "").replace(',', '.');
-        } else if (comma >= 0) {
-            number = number.replace(',', '.');
+        if (GROUPED_INTEGER.matcher(number).matches()) {
+            number = number.replaceAll("[.,]", "");
+        } else {
+            int comma = number.lastIndexOf(',');
+            int dot = number.lastIndexOf('.');
+            if (comma >= 0 && dot >= 0) {
+                number = comma < dot ? number.replace(",", "") : number.replace(".", "").replace(',', '.');
+            } else if (comma >= 0) {
+                number = number.replace(',', '.');
+            }
         }
         return NUMBER.matcher(number).matches() ? number : null;
     }

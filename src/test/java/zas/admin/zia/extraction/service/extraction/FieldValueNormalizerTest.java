@@ -29,6 +29,8 @@ class FieldValueNormalizerTest {
             "AMOUNT     | 12,50            | 12.50",
             "AMOUNT     | 1.234,50         | 1234.50",
             "AMOUNT     | 1,234.50         | 1234.50",
+            "AMOUNT     | CHF 1,234,567    | 1234567",
+            "AMOUNT     | EUR 1.234.567    | 1234567",
             "AMOUNT     | -15.00           | -15.00",
             "AMOUNT     | abc              | NULL",
             "NUMBER     | 8.1 %            | 8.1",

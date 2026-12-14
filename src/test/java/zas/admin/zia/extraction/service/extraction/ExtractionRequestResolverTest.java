@@ -68,6 +68,11 @@ class ExtractionRequestResolverTest {
         assertInvalid(new ExtractionContext(null, null, null, null, List.of("a"), "x".repeat(21)),
                 "exceeds 20 characters");
         assertInvalid(new ExtractionContext(null, null, null, null, List.of("bad key"), null), "Invalid key");
+        assertInvalid(new ExtractionContext(null, null, null,
+                Map.of("a", "1", "b", "2", "c", "3", "d", "4", "e", "5", "f", "6"), List.of("a"), null),
+                "'knownFields' exceeds 5 keys");
+        assertInvalid(new ExtractionContext(null, null, null, Map.of("known.key", "x".repeat(21)), List.of("a"), null),
+                "'knownFields' entry 'known.key' exceeds 20 characters");
         assertInvalid(new ExtractionContext("unknown", null, null, null, List.of("a"), null),
                 "Unknown extraction profile");
         assertInvalid(new ExtractionContext("sumex-invoice", null, null, null, List.of("a", "b"), null),

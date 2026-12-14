@@ -83,37 +83,53 @@ public class ExtractionService {
             throws IOException {
         validateIdempotencyKey(idempotencyKey);
         ExtractionRequest request = requestResolver.resolve(context);
-        byte[] document = readDocument(file);
-        DocumentParser parser = parserResolver.resolve(document);
-
-        ExtractionJobStore.Submission submission;
+        validateFile(file);
+        // reserved before the file is read into memory, so the budget bounds transient heap use too, not only
+        // the documents of queued/running jobs
+        DocumentMemoryBudget.Reservation reservation = memoryBudget.tryReserve(file.getSize()).orElseThrow(() -> {
+            log.warn("Document memory budget full ({} of {} bytes reserved), rejected extraction of {} bytes",
+                    memoryBudget.reservedBytes(), memoryBudget.maxBytes(), file.getSize());
+            return new ExtractionCapacityExceededException("Too many documents waiting, retry later.");
+        });
+        boolean[] transferred = {false};
         try {
-            // only a new job reserves memory: a resubmission of a known key returns the existing job
-            submission = jobStore.submit(idempotencyKey, created -> admit(created, document, parser, request));
-        } catch (RejectedExecutionException ex) {
-            throw new ExtractionCapacityExceededException("Too many extractions in progress, retry later.", ex);
-        }
-        ExtractionJob job = submission.job();
-        if (!submission.created()) {
-            log.info("Extraction already submitted for key '{}': job {}", sanitize(idempotencyKey), job.jobId());
+            byte[] document = file.getBytes();
+            DocumentParser parser = parserResolver.resolve(document);
+
+            ExtractionJobStore.Submission submission;
+            try {
+                // only a new job takes over the reservation: a resubmission of a known key returns the existing
+                // job, whose own reservation was made on its own original submission
+                submission = jobStore.submit(idempotencyKey, created -> {
+                    transferred[0] = true;
+                    admit(created, document, parser, request, reservation);
+                });
+            } catch (RejectedExecutionException ex) {
+                throw new ExtractionCapacityExceededException("Too many extractions in progress, retry later.", ex);
+            }
+            ExtractionJob job = submission.job();
+            if (!submission.created()) {
+                log.info("Extraction already submitted for key '{}': job {}", sanitize(idempotencyKey), job.jobId());
+                return ExtractionJobResponse.of(job);
+            }
+            log.info("Extraction job {} submitted for document '{}' (profile {}, {} fields, {} collections)",
+                    job.jobId(), sanitize(request.documentId()), request.profile(),
+                    request.fields().size(), request.collections().size());
             return ExtractionJobResponse.of(job);
+        } finally {
+            if (!transferred[0]) {
+                reservation.release();
+            }
         }
-        log.info("Extraction job {} submitted for document '{}' (profile {}, {} fields, {} collections)",
-                job.jobId(), sanitize(request.documentId()), request.profile(),
-                request.fields().size(), request.collections().size());
-        return ExtractionJobResponse.of(job);
     }
 
     /**
-     * Queues the processing of a new job, its document counted in the shared {@link DocumentMemoryBudget} until the
-     * job ends. Throws (the job store then forgets the job) when the budget or the executor is full.
+     * Queues the processing of a new job, taking over {@code reservation} (made by the caller in the shared
+     * {@link DocumentMemoryBudget} before the document was read) until the job ends. Throws (the job store then
+     * forgets the job) when the executor is full, releasing the reservation.
      */
-    private void admit(ExtractionJob job, byte[] document, DocumentParser parser, ExtractionRequest request) {
-        DocumentMemoryBudget.Reservation reservation = memoryBudget.tryReserve(document.length).orElseThrow(() -> {
-            log.warn("Document memory budget full ({} of {} bytes reserved), rejected extraction of {} bytes",
-                    memoryBudget.reservedBytes(), memoryBudget.maxBytes(), document.length);
-            return new ExtractionCapacityExceededException("Too many documents waiting, retry later.");
-        });
+    private void admit(ExtractionJob job, byte[] document, DocumentParser parser, ExtractionRequest request,
+                        DocumentMemoryBudget.Reservation reservation) {
         try {
             executor.execute(() -> {
                 try {
@@ -354,7 +370,7 @@ public class ExtractionService {
         }
     }
 
-    private byte[] readDocument(MultipartFile file) throws IOException {
+    private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new InvalidDocumentException("Part 'file' is missing or empty.");
         }
@@ -362,7 +378,6 @@ public class ExtractionService {
             throw new DocumentTooLargeException(
                     "File size (%d bytes) exceeds maximum allowed (%d bytes).".formatted(file.getSize(), maxFileSizeBytes));
         }
-        return file.getBytes();
     }
 
     private static String sanitize(String value) {

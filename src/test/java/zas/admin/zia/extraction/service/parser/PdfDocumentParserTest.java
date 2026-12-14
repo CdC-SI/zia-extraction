@@ -26,7 +26,7 @@ class PdfDocumentParserTest {
 
     private static final PixelBudget BUDGET = new PixelBudget(1_000_000);
 
-    private final PdfDocumentParser parser = new PdfDocumentParser();
+    private final PdfDocumentParser parser = new PdfDocumentParser(50_000_000);
 
     @Test
     void render_jpeg2000Image_isDecoded() throws IOException {

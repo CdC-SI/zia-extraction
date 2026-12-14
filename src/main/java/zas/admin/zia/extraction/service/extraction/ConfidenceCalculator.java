@@ -28,6 +28,15 @@ class ConfidenceCalculator {
     private static final Pattern WHITESPACES = Pattern.compile("\\s+");
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^A-Za-z0-9]");
     /**
+     * Identifier token of the evidence: either digit groups separated by space, {@code '}, {@code ’}, no-break
+     * spaces, {@code .} or {@code ,} (e.g. a GLN split in groups of 4), or a plain run of letters/digits with no
+     * separator (e.g. a label glued to an identifier). Bounded by non-alphanumeric characters so an identifier is
+     * never a fragment of a longer one (e.g. extra leading/trailing digits), and a separator never joins an
+     * identifier with an unrelated word around it.
+     */
+    private static final Pattern IDENTIFIER_TOKEN = Pattern.compile(
+            "(?<![A-Za-z0-9])(?:\\d+(?:[ .,'\u2019\u00A0\u202F]+\\d+)+|[A-Za-z0-9]+)(?![A-Za-z0-9])");
+    /**
      * Signed number of the evidence: digits grouped by {@code '}, {@code ’}, no-break spaces, {@code .} or {@code ,}
      * (always followed by a digit, so that separate columns such as {@code 12, 34} are separate numbers).
      */
@@ -77,11 +86,26 @@ class ConfidenceCalculator {
     static boolean matchesEvidence(FieldDefinition field, String value, String evidence) {
         return switch (field.type()) {
             case STRING -> fold(evidence).contains(fold(value));
-            case IDENTIFIER -> alphanumeric(evidence).contains(alphanumeric(value));
+            case IDENTIFIER -> matchesIdentifier(value, evidence);
             case AMOUNT, NUMBER -> matchesNumber(value, evidence);
             case DATE -> matchesDate(value, evidence);
             case ENUM -> true;
         };
+    }
+
+    /**
+     * A complete identifier token of the evidence equals the value once their grouping separators are stripped.
+     * Boundaries ensure the token is never a fragment of a longer one (e.g. extra leading/trailing digits).
+     */
+    private static boolean matchesIdentifier(String value, String evidence) {
+        String expected = alphanumeric(value);
+        Matcher matcher = IDENTIFIER_TOKEN.matcher(evidence);
+        while (matcher.find()) {
+            if (alphanumeric(matcher.group()).equals(expected)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

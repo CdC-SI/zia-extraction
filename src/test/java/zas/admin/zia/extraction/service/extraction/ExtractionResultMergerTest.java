@@ -39,7 +39,7 @@ class ExtractionResultMergerTest {
     }
 
     @Test
-    void merge_concatenatesRows_andDropsRowsRepeatedOnAnotherPage() {
+    void merge_concatenatesRows_andKeepsRowsRepeatedOnAnotherPage_withWarning() {
         Map<String, ExtractedField> line1 = Map.of("code", field("1001", 0.9, 1), "amount", field("10.00", 0.9, 1));
         Map<String, ExtractedField> line1Again = Map.of("code", field("1001", 0.7, 2), "amount", field("10.00", 0.7, 2));
         Map<String, ExtractedField> line2 = Map.of("code", field("1002", 0.9, 2));
@@ -48,9 +48,11 @@ class ExtractionResultMergerTest {
 
         ExtractionResponse response = ExtractionResultMerger.merge(REQUEST, List.of(page1, page2), List.of());
 
-        assertThat(response.collections().get("services")).containsExactly(line1, line1, line2);
+        assertThat(response.collections().get("services")).containsExactly(line1, line1, line1Again, line2);
         assertThat(response.fields()).isEmpty();
         assertThat(response.documentType()).isNull();
+        assertThat(response.warnings()).containsExactly(
+                "Collection 'services' has a row with the same values on pages 1 and 2; both are kept in case they are distinct.");
     }
 
     @Test
