@@ -47,8 +47,8 @@ class VisionFieldExtractor {
 
             Rules:
             - Return only values that are actually printed on these images. Never guess, infer or invent a value.
-            - For each requested collection, return one item per row printed on these images (an empty array if \
-            none). A row is returned once, even if it is repeated or continued on another page.
+            - For each requested collection, return one item per distinct printed row (an empty array if none). \
+            A row continued on another page is one item; separate rows with identical values are separate items.
             - Values listed as already known are hints to understand the document: never copy them into another key.
             """;
 

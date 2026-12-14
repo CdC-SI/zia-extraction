@@ -76,6 +76,16 @@ class ExtractionJobStore {
         return Optional.ofNullable(jobs.get(jobId));
     }
 
+    /**
+     * Returns the job already admitted for the given key, without creating one. A caller can use this to skip
+     * reserving resources for a key it has not seen yet when a retry turns out to already have a job: the
+     * concurrent-admission guarantees of {@link #submit(String, Consumer)} still apply when this returns empty
+     * (e.g. the admission of another thread has not published its key yet) or when it races a deletion.
+     */
+    Optional<ExtractionJob> findByIdempotencyKey(String idempotencyKey) {
+        return Optional.ofNullable(jobIdsByKey.get(idempotencyKey)).map(jobs::get);
+    }
+
     void markRunning(String jobId) {
         update(jobId, ExtractionJob::running);
     }

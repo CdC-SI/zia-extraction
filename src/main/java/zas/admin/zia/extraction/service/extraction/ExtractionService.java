@@ -82,6 +82,14 @@ public class ExtractionService {
     public ExtractionJobResponse submit(String idempotencyKey, MultipartFile file, ExtractionContext context)
             throws IOException {
         validateIdempotencyKey(idempotencyKey);
+        // a retry of an already-admitted key needs no new resource: resolved before reserving memory or reading
+        // the upload, so it is never rejected for lack of capacity that the retry does not actually consume
+        Optional<ExtractionJob> existing = jobStore.findByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            ExtractionJob job = existing.get();
+            log.info("Extraction already submitted for key '{}': job {}", sanitize(idempotencyKey), job.jobId());
+            return ExtractionJobResponse.of(job);
+        }
         ExtractionRequest request = requestResolver.resolve(context);
         validateFile(file);
         // reserved before the file is read into memory, so the budget bounds transient heap use too, not only

@@ -175,6 +175,23 @@ class ExtractionServiceTest {
     }
 
     @Test
+    void submit_retryOfAlreadyAdmittedKey_needsNoCapacityEvenWhenBudgetIsFull() throws IOException {
+        memoryBudget = new DocumentMemoryBudget(DataSize.ofBytes(20), DataSize.ofBytes(16));
+        ExtractionService service = service(20);
+
+        ExtractionJobResponse first = service.submit("key", pdf(PDF), CONTEXT);
+        assertThat(memoryBudget.reservedBytes()).isEqualTo(PDF.length);   // only 4 bytes left: no room for another reservation
+
+        // the retry must resolve the already-admitted key before reserving/reading the upload, so it is not
+        // rejected for a capacity it does not actually need
+        ExtractionJobResponse retry = service.submit("key", pdf(PDF), CONTEXT);
+
+        assertThat(retry.jobId()).isEqualTo(first.jobId());
+        assertThat(memoryBudget.reservedBytes()).isEqualTo(PDF.length);
+        assertThat(scheduled).hasSize(1);
+    }
+
+    @Test
     void submit_documentCountedUntilTheJobEnds_andOnlyOncePerKey() throws IOException {
         when(pdfParser.open(any())).thenThrow(new IOException("unreadable"));   // the job ends quickly (failed)
         ExtractionService service = service(20);
