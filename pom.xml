@@ -10,7 +10,7 @@
     </parent>
     <groupId>zas.admin.zia</groupId>
     <artifactId>extraction</artifactId>
-    <version>0.0.1</version>
+    <version>0.1.0-SNAPSHOT</version>
     <name>zia-extraction</name>
     <description>zia-extraction</description>
     <url/>
